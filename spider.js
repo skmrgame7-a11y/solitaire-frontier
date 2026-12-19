@@ -20,7 +20,7 @@ function settle(b){
 function can(a,j,d){return d!==a&&(!d.length||rank(d.at(-1))===rank(a[j])+1)&&run(a,j)}
 function play(b,m){
  if(!m){
-  if(!b.deck.length||b.cols.some(a=>!a.length))return false
+  if(!b.deck.length||b.cols.some(a=>!a.length)&&b.cols.flat().length>=10)return false
   b.cols.forEach(a=>a.push(b.deck.pop()))
  }else{
   const [i,j,k]=m,a=b.cols[i],d=b.cols[k]
@@ -29,10 +29,51 @@ function play(b,m){
  }
  settle(b);return true
 }
+if(typeof document==='undefined'&&typeof module==='undefined'){self.engine={deal,run,play,settle};return}
 if(typeof module!=='undefined'){module.exports={deal,run,play,settle};return}
+const queues={},prepared={}
+let worker
+function prepare(n){
+ if(prepared[n]||typeof Worker==='undefined')return
+ worker?.terminate()
+ try{
+  const w=worker=new Worker('./generator.js')
+  w.onmessage=({data:g})=>{
+   if(!g||worker!==w)return
+   const b=JSON.parse(JSON.stringify(g.initial))
+   if(g.path.every(m=>play(b,m))&&b.sets.length===8)prepared[n]=g.initial
+  }
+  w.postMessage(n)
+ }catch{}
+}
+function nextDeal(n){
+ const key='frontier.spider.pool.v1.'+n,bank=window.spiderDeals[n]
+ let q=queues[n]
+ if(!q){
+  try{q=JSON.parse(localStorage.getItem(key))}catch{}
+  if(!q||!Array.isArray(q.ids)||!q.ids.every(i=>bank[i]))q={ids:[]}
+  queues[n]=q
+ }
+ let result
+ if(prepared[n]&&!q.generated){
+  result=prepared[n];delete prepared[n];q.generated=true
+ }else{
+  if(!q.ids.length){
+   q.ids=bank.map((_,i)=>i)
+   for(let i=q.ids.length-1;i;i--){let j=Math.floor(Math.random()*(i+1));[q.ids[i],q.ids[j]]=[q.ids[j],q.ids[i]]}
+   if(q.ids.at(-1)===q.last)q.ids.reverse()
+  }
+  q.generated=false;q.last=q.ids.pop();result=bank[q.last]
+ }
+ try{localStorage.setItem(key,JSON.stringify(q))}catch{}
+ prepare(n)
+ return JSON.parse(JSON.stringify(result))
+}
+
 window.mountSpider=(root,n,skin,win,saved,save,version)=>{
  const copy=x=>JSON.parse(JSON.stringify(x)),count=2**(n-1)
- let initial=saved?.initial||deal(count),b=saved?.board||copy(initial),history=saved?.history||[],sel=null,target=-1,idx=0,done=false
+ let initial=saved?.initial||nextDeal(count),b=saved?.board||copy(initial),history=saved?.history||[],sel=null,target=-1,idx=0,done=false
+ if(saved)prepare(count)
  const $=id=>root.querySelector('#'+id)
  root.className='sp'
  root.style.cssText='--slot:var(--play-ink);--face:'+skin[0]+';--back:'+skin[1]
@@ -74,7 +115,7 @@ window.mountSpider=(root,n,skin,win,saved,save,version)=>{
  $('stock').onclick=()=>move(null)
  $('undo').onclick=()=>{if(history.length){b=history.pop();update()}}
  $('restart').onclick=()=>{if(confirm('同じ配置でやり直しますか？')){history=[];b=copy(initial);update()}}
- $('fresh').onclick=()=>{if(confirm('新しく配り直しますか？')){initial=deal(count);history=[];b=copy(initial);update()}}
+ $('fresh').onclick=()=>{if(confirm('新しく配り直しますか？')){initial=nextDeal(count);history=[];b=copy(initial);update()}}
  $('hint').onclick=()=>{
   let options=[]
   b.cols.forEach((a,i)=>a.forEach((c,j)=>b.cols.forEach((d,k)=>{
