@@ -12,10 +12,93 @@ button.cont{background:#dfc58c;color:#142923;justify-content:space-between;paddi
 body.playing #celebrate{position:fixed;inset:0;width:100%;height:100%;border:none;border-radius:0;z-index:2000;background:#06160ec9;display:grid;place-content:center;gap:22px;color:#ffe2a0!important}
 #celebrate strong{font:bold clamp(44px,13vw,84px) Georgia;letter-spacing:.06em;text-shadow:0 2px 15px #efc97066}
 #celebrate span{font-size:12px;opacity:.85}
-</style><script src="./deals.js"></script><script src="./spider.js"></script><main id="app"></main><dialog id="modal"></dialog><script src="./klondike.js"></script><script>
-const VERSION='0.5.2',KEY='frontier.prototype.v1',games=['クロンダイク','スパイダー','フリーセル'],cats=['表面','裏面','盤面'],colors=['#e9dfc7','#b7cbd5','#d7a6a6','#b9c9a4','#c3acd4','#d6bd83','#384c63','#75434b','#35685c','#222222'];
+</style><script>
+const DiveSlots=(()=>{
+// DiveⅡCore 0.2.0. Revision identity is independent of device clocks.
+function stamp(previous, slot='main') {
+  return {slot,versionId:crypto.randomUUID(),parentVersionId:previous?.versionId??null}
+}
+function identityOK(r,slot) {
+  const id=x=>typeof x==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(x)
+  return r.slot===slot && id(r.versionId) && (r.parentVersionId===null||id(r.parentVersionId)) && r.parentVersionId!==r.versionId
+}
+// Compare validated snapshots only. Unknown ancestry must never discard either branch.
+function compareVersions(a,b){
+  if(!a||!b||!identityOK(a,a.slot)||!identityOK(b,a.slot)||a.gameId!==b.gameId||a.schemaVersion!==b.schemaVersion)throw Error('incompatible')
+  if(a.versionId===b.versionId&&JSON.stringify(a)===JSON.stringify(b))return {status:'duplicate',keep:[a]}
+  if(a.parentVersionId===b.versionId&&a.revision===b.revision+1)return {status:'stale',keep:[a]}
+  if(b.parentVersionId===a.versionId&&b.revision===a.revision+1)return {status:'next',keep:[b]}
+  return {status:'conflict',keep:[a,b]}
+}
+
+
+// Adapter for games with multiple string-valued localStorage slots.
+// Keep the original key and migrate on the first successful write.
+function slotStore(gameId,appVersion,validate,notify,getStorage=()=>globalThis.localStorage){
+  const seen=new Map(),format='diveiigame.slot'
+  function attempt(fn){
+    try{return fn()}catch(error){notify(error);throw error}
+  }
+  function read(slot){
+    const raw=getStorage().getItem(slot)
+    let r=null,value=raw
+    if(raw!==null){
+      let parsed
+      try{parsed=JSON.parse(raw)}catch{}
+      if(parsed?.format===format){
+        r=parsed
+        if(r.gameId!==gameId||r.schemaVersion!==1||!identityOK(r,slot)||!Number.isSafeInteger(r.revision)||r.revision<1||!Number.isFinite(Date.parse(r.savedAt)))throw Error('INVALID_RECORD')
+        value=r.payload
+      }
+      if(typeof value!=='string'||!validate(slot,value))throw Error('INVALID_DATA')
+    }
+    seen.set(slot,{raw,r})
+    return value
+  }
+  return {
+    getItem:key=>attempt(()=>read(key)),
+    setItem:(slot,value)=>attempt(()=>{
+      if(!seen.has(slot))read(slot)
+      const {raw,r}=seen.get(slot),storage=getStorage()
+      value=String(value)
+      if(!validate(slot,value))throw Error('INVALID_DATA')
+      if(storage.getItem(slot)!==raw)throw Error('CONFLICT')
+      if(r?.payload===value&&r.appVersion===appVersion)return
+      const next={format,gameId,appVersion,schemaVersion:1,...stamp(r,slot),
+        revision:(r?.revision??0)+1,savedAt:new Date().toISOString(),payload:value}
+      const encoded=JSON.stringify(next)
+      storage.setItem(slot,encoded)
+      if(storage.getItem(slot)!==encoded)throw Error('WRITE_FAILED')
+      seen.set(slot,{raw:encoded,r:next})
+    })
+  }
+}
+
+function warn(error){
+  console.warn('DiveⅡCore',error.message)
+  function show(){
+    if(document.getElementById('core-error'))return
+    const el=document.createElement('div')
+    el.id='core-error'
+    el.setAttribute('role','alert')
+    el.textContent='保存を確認できません。容量や他のタブを確認してください。'
+    el.style.cssText='position:fixed;top:5%;left:5%;width:90%;z-index:2147483647;background:#542220;color:white;padding:8px;pointer-events:none'
+    document.body.append(el)
+  }
+  if(document.body)show()
+  else addEventListener('DOMContentLoaded',show,{once:true})
+}
+return slotStore('solitaire-frontier','0.5.3',(key,value)=>{
+ const s=JSON.parse(value)
+ if(key.includes('.pool.'))return Array.isArray(s.ids)
+ return !!s&&[s.xp,s.coins].every(x=>Number.isSafeInteger(x)&&x>=0)&&Array.isArray(s.owned)&&!!s.equipped&&Array.isArray(s.wins)&&s.wins.length===3&&s.wins.every(Number.isSafeInteger)&&[s.resume,s.spiderResume].every(q=>!q||[1,2,3].includes(q.n))
+},warn)
+})()
+</script>
+<script src="./deals.js"></script><script src="./spider.js"></script><main id="app"></main><dialog id="modal"></dialog><script src="./klondike.js"></script><script>
+const VERSION='0.5.3',KEY='frontier.prototype.v1',games=['クロンダイク','スパイダー','フリーセル'],cats=['表面','裏面','盤面'],colors=['#e9dfc7','#b7cbd5','#d7a6a6','#b9c9a4','#c3acd4','#d6bd83','#384c63','#75434b','#35685c','#222222'];
 const items=cats.flatMap((cat,c)=>colors.map((color,i)=>({id:`${c}-${i}`,cat,name:`${cat} ${['クラシック','ブルー','ローズ','セージ','ラベンダー','ゴールド','ネイビー','ワイン','フォレスト','ブラック'][i]}`,color,price:i===0?0:50+i*25,level:i===0?1:1+Math.floor(i/3)})));
-const initial=()=>({xp:0,coins:0,owned:['0-0','1-0','2-0'],equipped:{'表面':'0-0','裏面':'1-0','盤面':'2-0'},wins:[0,0,0]});let s=initial(),storageOK=true;try{let v=localStorage.getItem(KEY);if(v)s=JSON.parse(v)}catch(e){storageOK=false}try{const probe=KEY+'.probe';localStorage.setItem(probe,'ok');if(localStorage.getItem(probe)!=='ok')throw Error('storage');localStorage.removeItem(probe)}catch(e){storageOK=false}let page='title' ,cat=cats[0],game=0,difficulty=1,reward=null,sort='all';const app=document.querySelector('#app'),modal=document.querySelector('#modal');const level=()=>1+Math.floor(s.xp/100);function save(){try{const data=JSON.stringify(s);localStorage.setItem(KEY,data);if(localStorage.getItem(KEY)!==data)throw Error("storage");storageOK=true}catch(e){storageOK=false}}function go(p){animToken++;page=p;sort='all';render()}function header(t){return `<header><button onclick="go('main')">‹ 戻る</button><b>${t}</b><small>◉ ${s.coins}</small></header>`}function modeIcon(i){const rect=(x,y,w,h,fill='#f5edda',dash='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${fill}" stroke="#c9b995" ${dash?'stroke-dasharray="3 2"':''}/>`;const txt=(x,y,t,c='#292d2a',size=14)=>`<text x="${x}" y="${y}" fill="${c}" font-size="${size}" text-anchor="middle" font-weight="bold">${t}</text>`;let a='';if(i===0){for(let j=0;j<3;j++){let x=12+j*25;a+=rect(x,10,21,27,'none',true)+txt(x+10.5,29,'A','#e6d3a0');for(let k=0;k<=j;k++)a+=rect(x,47+k*8,21,28,k===j?'#f5edda':'#708b79');a+=txt(x+10.5,66+j*8,['♠','♥','♣'][j],j===1?'#a52c38':'#292d2a')}}else if(i===1){for(let j=-1;j<=1;j++)a+=`<g transform="rotate(${j*18} 50 50)">${rect(30,15,40,65)}${txt(38,29,'♠')}</g>`;for(let d of [-1,1])for(let j=0;j<4;j++)a+=`<path d="M${50+d*5} ${43+j*6} L${50+d*17} ${33+j*12} L${50+d*26} ${30+j*16}" fill="none" stroke="#30263d" stroke-width="2.5" stroke-linecap="round"/>`;a+='<ellipse cx="50" cy="57" rx="9" ry="12" fill="#30263d"/><circle cx="50" cy="44" r="6" fill="#30263d"/>'}else{for(let j=0;j<4;j++){let x=8+j*22;a+=rect(x,10,18,26,j===1?'#f5edda':'none',j!==1);if(j===1)a+=txt(x+9,28,'♥','#a52c38');for(let k=0;k<3;k++)a+=rect(x,52+k*7,18,25);a+=txt(x+9,83,['♣','♦','♠','♥'][j],j%2?'#a52c38':'#292d2a')}a+='<path d="M39 51 V39 M34 44 L39 39 L44 44" stroke="#b9d3e7" stroke-width="2" fill="none"/>'}return `<svg class="modeicon" aria-hidden="true" viewBox="0 0 100 100" style="background:${['#305344','#51405f','#34516b'][i]}">${a}</svg>`}
+const initial=()=>({xp:0,coins:0,owned:['0-0','1-0','2-0'],equipped:{'表面':'0-0','裏面':'1-0','盤面':'2-0'},wins:[0,0,0]});let s=initial(),storageOK=true;try{let v=DiveSlots.getItem(KEY);if(v)s=JSON.parse(v)}catch(e){storageOK=false}try{const probe=KEY+'.probe';localStorage.setItem(probe,'ok');if(localStorage.getItem(probe)!=='ok')throw Error('storage');localStorage.removeItem(probe)}catch(e){storageOK=false}let page='title' ,cat=cats[0],game=0,difficulty=1,reward=null,sort='all';const app=document.querySelector('#app'),modal=document.querySelector('#modal');const level=()=>1+Math.floor(s.xp/100);function save(){try{const data=JSON.stringify(s);DiveSlots.setItem(KEY,data);if(DiveSlots.getItem(KEY)!==data)throw Error("storage");storageOK=true}catch(e){storageOK=false}}function go(p){animToken++;page=p;sort='all';render()}function header(t){return `<header><button onclick="go('main')">‹ 戻る</button><b>${t}</b><small>◉ ${s.coins}</small></header>`}function modeIcon(i){const rect=(x,y,w,h,fill='#f5edda',dash='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${fill}" stroke="#c9b995" ${dash?'stroke-dasharray="3 2"':''}/>`;const txt=(x,y,t,c='#292d2a',size=14)=>`<text x="${x}" y="${y}" fill="${c}" font-size="${size}" text-anchor="middle" font-weight="bold">${t}</text>`;let a='';if(i===0){for(let j=0;j<3;j++){let x=12+j*25;a+=rect(x,10,21,27,'none',true)+txt(x+10.5,29,'A','#e6d3a0');for(let k=0;k<=j;k++)a+=rect(x,47+k*8,21,28,k===j?'#f5edda':'#708b79');a+=txt(x+10.5,66+j*8,['♠','♥','♣'][j],j===1?'#a52c38':'#292d2a')}}else if(i===1){for(let j=-1;j<=1;j++)a+=`<g transform="rotate(${j*18} 50 50)">${rect(30,15,40,65)}${txt(38,29,'♠')}</g>`;for(let d of [-1,1])for(let j=0;j<4;j++)a+=`<path d="M${50+d*5} ${43+j*6} L${50+d*17} ${33+j*12} L${50+d*26} ${30+j*16}" fill="none" stroke="#30263d" stroke-width="2.5" stroke-linecap="round"/>`;a+='<ellipse cx="50" cy="57" rx="9" ry="12" fill="#30263d"/><circle cx="50" cy="44" r="6" fill="#30263d"/>'}else{for(let j=0;j<4;j++){let x=8+j*22;a+=rect(x,10,18,26,j===1?'#f5edda':'none',j!==1);if(j===1)a+=txt(x+9,28,'♥','#a52c38');for(let k=0;k<3;k++)a+=rect(x,52+k*7,18,25);a+=txt(x+9,83,['♣','♦','♠','♥'][j],j%2?'#a52c38':'#292d2a')}a+='<path d="M39 51 V39 M34 44 L39 39 L44 44" stroke="#b9d3e7" stroke-width="2" fill="none"/>'}return `<svg class="modeicon" aria-hidden="true" viewBox="0 0 100 100" style="background:${['#305344','#51405f','#34516b'][i]}">${a}</svg>`}
 let animToken=0;function resultView(){return `<div class="result"><small>${games[game]} · ${['EASY','NORMAL','HARD'][difficulty]}</small><h2>GAME CLEAR</h2><div class="panel"><div class="line"><b>獲得経験値</b><b>+${reward.xp} EXP</b></div><div class="levelnotice" id="notice" aria-live="polite"></div><div class="line"><b id="rlv">Lv. ${reward.before}</b><small id="rxp">${reward.startXP%100} / 100 EXP</small></div><div class="bar" id="rbar"><i id="rfill" style="width:${reward.startXP%100}%"></i></div><hr style="border:0;border-top:1px solid #53685c;margin:24px 0"><div class="line"><b>獲得コイン</b><b>+${reward.coins} C</b></div><div class="line"><small>所持コイン</small><b id="rcoins">${reward.startCoins} C</b></div></div><button id="skip" onclick="finishResult()">演出をスキップ</button><nav><button id="homeResult" disabled onclick="go('main')">メインへ</button><button id="againResult" disabled onclick="startGame(difficulty)">もう一度</button><button id="difficultyResult" disabled onclick="go('difficulty')">難易度選択へ</button></nav></div>`}
 function showXP(l,x){document.querySelector('#rlv').textContent='Lv. '+l;document.querySelector('#rxp').textContent=Math.floor(x)+' / 100 EXP';document.querySelector('#rfill').style.width=x+'%'}
 function finishResult(){if(page!=='result')return;animToken++;showXP(level(),s.xp%100);document.querySelector('#rcoins').textContent=s.coins+' C';let n=document.querySelector('#notice');n.textContent=level()>reward.before?'LEVEL UP!  Lv. '+level():'';n.classList.remove('pop');document.querySelector('#rbar').classList.remove('flash');document.querySelector('#skip').hidden=true;document.querySelector('#homeResult').disabled=false;document.querySelector('#againResult').disabled=false;document.querySelector('#difficultyResult').disabled=false}
@@ -61,4 +144,4 @@ function render(){document.body.classList.toggle('playing',page==='game');let h=
   overlay.firstChild.animate?.([{opacity:0,transform:'scale(.78)'},{opacity:1,transform:'scale(1.05)'},{opacity:1,transform:'none'}],{delay:860,duration:420,fill:'both'})
  }
 }
-function clearTest(){if(page!=='game')return;reward={xp:[20,40,80][difficulty],coins:[30,60,120][difficulty],before:level(),startXP:s.xp,startCoins:s.coins};s.xp+=reward.xp;s.coins+=reward.coins;s.wins[game]++;delete s[slot(game)];save();celebrate()}function buy(id){let i=items.find(x=>x.id===id);if(!i||s.owned.includes(id)||s.coins<i.price||level()<i.level)return;modal.innerHTML=`<p>${i.name} を ${i.price} C で購入しますか？</p><button id="yes">購入</button> <button onclick="modal.close()">取消</button>`;modal.showModal();modal.querySelector('#yes').onclick=()=>{if(!s.owned.includes(id)&&s.coins>=i.price&&level()>=i.level){s.coins-=i.price;s.owned.push(id);save()}modal.close();render()}}function equip(id){let i=items.find(x=>x.id===id);if(i&&s.owned.includes(id)){s.equipped[i.cat]=id;save();render()}}function resetData(){if(confirm('試作データをすべて初期化しますか？')){s=initial();save();render()}}render();if('serviceWorker' in navigator && location.protocol==='https:'){navigator.serviceWorker.register('./sw.js').catch(e=>console.warn('PWA registration failed',e));}</script></html>
+function clearTest(){if(page!=='game'||!s[slot(game)])return;reward={xp:[20,40,80][difficulty],coins:[30,60,120][difficulty],before:level(),startXP:s.xp,startCoins:s.coins};s.xp+=reward.xp;s.coins+=reward.coins;s.wins[game]++;delete s[slot(game)];save();celebrate()}function buy(id){let i=items.find(x=>x.id===id);if(!i||s.owned.includes(id)||s.coins<i.price||level()<i.level)return;modal.innerHTML=`<p>${i.name} を ${i.price} C で購入しますか？</p><button id="yes">購入</button> <button onclick="modal.close()">取消</button>`;modal.showModal();modal.querySelector('#yes').onclick=()=>{if(!s.owned.includes(id)&&s.coins>=i.price&&level()>=i.level){s.coins-=i.price;s.owned.push(id);save()}modal.close();render()}}function equip(id){let i=items.find(x=>x.id===id);if(i&&s.owned.includes(id)){s.equipped[i.cat]=id;save();render()}}function resetData(){if(confirm('試作データをすべて初期化しますか？')){s=initial();save();render()}}render();if('serviceWorker' in navigator && location.protocol==='https:'){navigator.serviceWorker.register('./sw.js').catch(e=>console.warn('PWA registration failed',e));}</script></html>

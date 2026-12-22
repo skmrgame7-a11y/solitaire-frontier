@@ -84,7 +84,7 @@ function nextDeal(n){
  const key='frontier.spider.pool.v1.'+n,bank=window.spiderDeals[n]
  let q=queues[n]
  if(!q){
-  try{q=JSON.parse(localStorage.getItem(key))}catch{}
+  try{q=JSON.parse(DiveSlots.getItem(key))}catch{}
   if(!q||!Array.isArray(q.ids)||!q.ids.every(i=>bank[i]))q={ids:[]}
   queues[n]=q
  }
@@ -99,7 +99,7 @@ function nextDeal(n){
   }
   q.generated=false;q.last=q.ids.pop();result=bank[q.last]
  }
- try{localStorage.setItem(key,JSON.stringify(q))}catch{}
+ try{DiveSlots.setItem(key,JSON.stringify(q))}catch{}
  prepare(n)
  return JSON.parse(JSON.stringify(result))
 }
