@@ -1,1 +1,23 @@
-const CACHE='solitaire-frontier-0.5.3';const ASSETS=['./','./index.html','./klondike.js','./spider.js','./deals.js','./generator.js','./search.js','./manifest.webmanifest','./icon-192.png','./icon-512.png'];self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('solitaire-frontier-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||!e.request.url.startsWith(self.registration.scope))return;e.respondWith(fetch(e.request).then(r=>{if(r.ok){const copy=r.clone();e.waitUntil(caches.open(CACHE).then(c=>c.put(e.request,copy)));}return r;}).catch(async()=>await (await caches.open(CACHE)).match(e.request)||(e.request.mode==='navigate'?await (await caches.open(CACHE)).match('./index.html'):Response.error())));});
+const VERSION='0.6.1',PREFIX='solitaire-frontier-',CACHE=PREFIX+VERSION
+const ASSETS=['index.html','klondike.js','spider.js','freecell.js','deals.js','generator.js','search.js','manifest.webmanifest','icon-192.png','icon-512.png','version.json']
+const url=name=>new URL(name,self.registration.scope).href
+self.addEventListener('install',e=>e.waitUntil((async()=>{
+ const c=await caches.open(CACHE)
+ await c.addAll(ASSETS.map(name=>new Request(url(name),{cache:'reload'})))
+ const html=await (await c.match(url('index.html'))).text()
+ const meta=await (await c.match(url('version.json'))).json()
+ if(!html.includes("const VERSION='"+VERSION+"'")||meta.version!==VERSION)throw Error('release mismatch')
+})()))
+self.addEventListener('activate',e=>e.waitUntil((async()=>{
+ for(const name of await caches.keys())if(name.startsWith(PREFIX)&&name!==CACHE)await caches.delete(name)
+ await self.clients.claim()
+})()))
+self.addEventListener('message',e=>{if(e.data==='version')e.ports[0]?.postMessage(VERSION)})
+self.addEventListener('fetch',e=>{
+ const r=e.request
+ if(r.method!=='GET'||!r.url.startsWith(self.registration.scope))return
+ const path=new URL(r.url);path.search='';path.hash=''
+ const name=path.href.slice(self.registration.scope.length)||'index.html'
+ if(!ASSETS.includes(name))return
+ e.respondWith((async()=>await (await caches.open(CACHE)).match(url(name))||fetch(r))())
+})

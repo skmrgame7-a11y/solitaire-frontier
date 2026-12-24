@@ -1,0 +1,46 @@
+const {chromium}=require('playwright')
+const assert=require('node:assert/strict')
+;(async()=>{
+ const browser=await chromium.launch()
+ try{
+  const context=await browser.newContext({viewport:{width:375,height:812},reducedMotion:'reduce'})
+  const page=await context.newPage(),errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  page.on('dialog',d=>d.accept())
+  page.setDefaultTimeout(20000)
+  const click=s=>page.locator(s).first().click(),text=s=>page.getByText(s,{exact:true}).first().click()
+  const url='http://127.0.0.1:8061/'
+  await page.goto(url)
+  await page.waitForFunction(()=>!!navigator.serviceWorker.controller)
+  await text('TAP TO START')
+  await text('設定')
+  await page.getByText('オフライン準備完了',{exact:true}).waitFor()
+  await context.setOffline(true)
+  await page.reload()
+  await text('TAP TO START')
+  for(let g=0;g<3;g++){
+   await page.locator('.tile').nth(g).click()
+   await page.locator('.tile').nth(g).click()
+   if(g===0)await click('#kt .kc')
+   if(g===1)await click('#stock')
+   if(g===2){
+    await click('#field .fcPile:first-child .kc:last-child')
+    await click('#cells .fcPile:first-child .kc')
+   }
+   await page.waitForFunction(()=>!document.querySelector('main').inert)
+   await page.waitForFunction(()=>{const a=s[slot(game)];return (a.h||a.history).length===1})
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
+   await page.reload()
+   await text('TAP TO START');await click('#resumeYes')
+   await click(g?'#undo':'#ku')
+   await page.waitForFunction(()=>{const a=s[slot(game)];return !(a.h||a.history).length})
+   await click(g?'#gear':'#kg');await click('#force')
+   await page.locator('#homeResult').waitFor();await click('#homeResult')
+  }
+  assert.deepEqual(await page.evaluate(()=>[s.coins,s.xp,s.wins,storageOK]),[210,140,[1,1,1],true])
+  await page.reload();await text('TAP TO START')
+  assert.deepEqual(await page.evaluate(()=>[s.coins,s.xp]),[210,140])
+  assert.deepEqual(errors,[])
+  console.log('Chromium 375x812, offline reload, all three moves/resumes/undo/rewards OK')
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

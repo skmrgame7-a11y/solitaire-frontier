@@ -198,8 +198,16 @@ window.mountSpider=(root,n,skin,win,saved,save,version)=>{
     const stack=piles[i].slice(length-13,length),end=rect($('sets').children[slot++])
     await Promise.all(stack.map((el,j)=>{
      const r=rect(el)
-     el.style.zIndex=String(55-j)
-     return animate(el,[{filter:'brightness(1)'},{filter:'brightness(1.6)',offset:.18},{transform:'translate(0px,'+(rect(stack[0]).top-r.top)+'px)',offset:.48},{transform:'translate('+(end.left-r.left)+'px,'+(end.top-r.top)+'px)',opacity:.85}],430)
+     const order=12-j
+     const dx=end.left-r.left,dy=end.top-r.top
+     el.style.zIndex=String(25+j)
+     const flight=animate(el,[
+      {transform:'translate(0,0)',filter:'brightness(1)',zIndex:25+j},
+      {transform:'translate(0,0)',offset:.01,zIndex:60+order},
+      {transform:'translate('+dx*.32+'px,'+(dy*.32-14)+'px)',filter:'brightness(1.35)',offset:.32,zIndex:60+order},
+      {transform:'translate('+dx+'px,'+dy+'px) scale('+(end.width/r.width)+')',filter:'brightness(1)',zIndex:60+order}
+     ],310,order*40)
+     return flight
     }))
     length-=13
    }
