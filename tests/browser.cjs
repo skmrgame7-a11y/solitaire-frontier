@@ -40,6 +40,35 @@ const assert=require('node:assert/strict')
   assert.deepEqual(await page.evaluate(()=>[s.coins,s.xp,s.wins,storageOK]),[210,140,[1,1,1],true])
   await page.reload();await text('TAP TO START')
   assert.deepEqual(await page.evaluate(()=>[s.coins,s.xp]),[210,140])
+  for(let i=0;i<3;i++){
+   await page.locator('.tile').nth(2).click()
+   await page.locator('.tile').nth(i).click()
+   assert.equal(await page.locator('#homes .fcPile').count(),4)
+   assert.equal(await page.locator('#cells .fcPile').count(),6-i)
+   assert(await page.evaluate(()=>homes.getBoundingClientRect().bottom<=cells.getBoundingClientRect().top&&document.documentElement.scrollWidth<=innerWidth+1))
+   const move=async target=>{
+    await click('#field .fcPile:first-child .kc:last-child')
+    await click('#cells .fcPile:'+target+'-child .kc')
+   }
+   const resume=async()=>{await page.reload();await text('TAP TO START');await click('#resumeYes')}
+   if(i<2){
+    await move('first')
+    await page.evaluate(()=>{
+     const q=s.freeResume
+     for(const b of [q.board,q.initial,...q.history])b.length=16
+     save()
+    })
+    await resume()
+    await click('#undo')
+    assert.equal(await page.locator('#cells .empty').count(),6-i)
+   }
+   await move('last')
+   await resume()
+   assert.equal(await page.locator('#cells .fcPile:last-child svg').count(),1)
+   await click('#undo')
+   assert.equal(await page.locator('#cells .empty').count(),6-i)
+   await click('#gear');await click('#force');await click('#homeResult')
+  }
   assert.deepEqual(errors,[])
   console.log('Chromium 375x812, offline reload, all three moves/resumes/undo/rewards OK')
  }finally{await browser.close()}

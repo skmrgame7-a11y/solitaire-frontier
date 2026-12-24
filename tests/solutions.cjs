@@ -1,4 +1,16 @@
-const {board,apply,won}=require('../freecell'),assert=require('assert')
+const {board,apply,won,valid,home}=require('../freecell'),assert=require('assert')
+for(let n=1;n<=3;n++){
+ const b=board([],n)
+ for(let i=0;i<8;i++)b[i]=[20]
+ b[0]=[6,18,4,16,2,14,0]
+ assert.equal(valid(b,[0,0,1]),n===1)
+ b[1]=[6]
+ assert.equal(valid(b,[0,1,1]),n<=2)
+ const last=n===3?11:b.length-1
+ assert(apply(b,[0,6,last]))
+ assert.deepEqual(home(b),[last,0,12])
+ assert(apply(b,home(b)))
+}
 let total=0,atomic=0
 const fs=require('fs')
 const [free,spider]=JSON.parse(require('zlib').inflateSync(Buffer.from(fs.readFileSync('tests/answers.b64','utf8'),'base64')))
@@ -8,7 +20,7 @@ assert.equal(paths.length,64)
 const group=paths.map((p,i)=>({p,d:decks[g][i]}))
 for(const {d,p} of group){
  assert.deepEqual([...d].sort((x,y)=>x-y),Array.from({length:52},(_,i)=>i))
- const b=board(d),q=board(d)
+ const b=board(d,g+1),q=board(d,g+1)
  function one(i,k){
   let c=q[i].pop(),a=q[k],x=a.at(-1);assert(c>=0&&i<12)
   if(k>=12)assert.equal(c,(k-12)*13+a.length)
