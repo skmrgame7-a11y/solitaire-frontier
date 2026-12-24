@@ -108,7 +108,7 @@ window.mountFreecell=(root,n,skin,win,saved,save,version)=>{
   const from=root.querySelector('[data-p="'+i+'"] [data-j="'+j+'"]')?.getBoundingClientRect()
   const old=clone(b),pos=b[k].length
   if(!apply(b,m))return
-  history.push(old);reset();draw()
+  globalThis.frontierFX?.play(3);history.push(old);reset();draw()
   if(!won(b))persist()
   const group=Array.from(root.querySelectorAll('[data-p="'+k+'"] [data-j]')).filter(el=>+el.dataset.j>=pos)
   if(from&&group.length&&!reduce&&group[0].animate){
@@ -146,7 +146,7 @@ window.mountFreecell=(root,n,skin,win,saved,save,version)=>{
   if(foundation(i)||!Number.isInteger(j))return
   const a=b[i]
   for(let t=j+1;t<a.length;t++)if(!fits(a[t],a[t-1]))return draw('赤黒交互の連番を選んでください')
-  sel=[i,j];dest=-1;draw((a.length-j)+'枚選択中　移動先をタップ')
+  globalThis.frontierFX?.play(2);sel=[i,j];dest=-1;draw((a.length-j)+'枚選択中　移動先をタップ')
  }
  $('homes').onclick=$('field').onclick=$('cells').onclick=tap
  $('gear').onclick=()=>$('rules').hidden=!$('rules').hidden

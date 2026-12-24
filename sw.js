@@ -1,5 +1,5 @@
-const VERSION='0.6.2',PREFIX='solitaire-frontier-',CACHE=PREFIX+VERSION
-const ASSETS=['index.html','klondike.js','spider.js','freecell.js','deals.js','generator.js','search.js','manifest.webmanifest','icon-192.png','icon-512.png','version.json']
+const VERSION='0.6.3',PREFIX='solitaire-frontier-',CACHE=PREFIX+VERSION
+const ASSETS=['index.html','sfx.js','klondike.js','spider.js','freecell.js','deals.js','generator.js','search.js','manifest.webmanifest','icon-192.png','icon-512.png','version.json']
 const url=name=>new URL(name,self.registration.scope).href
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const c=await caches.open(CACHE)

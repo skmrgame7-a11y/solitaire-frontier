@@ -10,6 +10,13 @@ const assert=require('node:assert/strict')
   page.setDefaultTimeout(20000)
   const click=s=>page.locator(s).first().click(),text=s=>page.getByText(s,{exact:true}).first().click()
   const url='http://127.0.0.1:8061/'
+  await page.addInitScript(()=>{
+   window.played=[]
+   const start=AudioBufferSourceNode.prototype.start
+   AudioBufferSourceNode.prototype.start=function(...a){
+    start.apply(this,a);played.push(this.buffer.duration)
+   }
+  })
   await page.goto(url)
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller)
   await text('TAP TO START')
@@ -18,6 +25,25 @@ const assert=require('node:assert/strict')
   await context.setOffline(true)
   await page.reload()
   await text('TAP TO START')
+  await text('設定')
+  await page.locator('#fxVol').fill('31')
+  await page.waitForFunction(()=>played.length>0)
+  await click('#fxOn')
+  await page.reload();await text('TAP TO START');await text('設定')
+  assert.equal(await page.locator('#fxVol').inputValue(),'31')
+  assert.equal(await page.locator('#fxOn').isChecked(),false)
+  assert.equal(await page.evaluate(()=>played.length),0)
+  await click('#fxOn')
+  await page.waitForFunction(()=>played.length>0)
+  await page.evaluate(async()=>{
+   for(let i=1;i<=9;i++){
+    await new Promise(r=>setTimeout(r,240))
+    const before=played.length
+    frontierFX.play(i)
+    if(played.length!==before+1)throw Error('Missing sound '+i)
+   }
+  })
+  await page.reload();await text('TAP TO START')
   for(let g=0;g<3;g++){
    await page.locator('.tile').nth(g).click()
    await page.locator('.tile').nth(g).click()

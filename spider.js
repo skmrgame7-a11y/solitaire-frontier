@@ -135,7 +135,7 @@ window.mountSpider=(root,n,skin,win,saved,save,version)=>{
    if(sel&&sel[0]!==i)return move([...sel,i])
    if(sel&&sel[1]===j){sel=null;target=-1;return draw()}
    if(!run(a,j))return draw('同じマークの連番を選んでください')
-   sel=[i,j];target=-1;draw('移動先をタップ')
+   globalThis.frontierFX?.play(2);sel=[i,j];target=-1;draw('移動先をタップ')
   })
  }
  let busy=false,declined=!!saved?.declined
@@ -177,7 +177,7 @@ window.mountSpider=(root,n,skin,win,saved,save,version)=>{
    return false
   }
   const origin=m?rect(cards(cols()[m[0]])[m[1]]):rect($('stock'))
-  old.move=m;history.push(old)
+  globalThis.frontierFX?.play(m?3:5);old.move=m;history.push(old)
   sel=null;target=-1;idx=0
   if(next.sets.length<8)save({n,initial,board:next,history,declined})
   b=mid;draw()
@@ -194,7 +194,7 @@ window.mountSpider=(root,n,skin,win,saved,save,version)=>{
   let slot=old.sets.length
   for(let i=0;i<10;i++){
    let length=mid.cols[i].length
-   while(length-next.cols[i].length>=13){
+   while(length-next.cols[i].length>=13){globalThis.frontierFX?.play(6);
     const stack=piles[i].slice(length-13,length),end=rect($('sets').children[slot++])
     await Promise.all(stack.map((el,j)=>{
      const r=rect(el)
